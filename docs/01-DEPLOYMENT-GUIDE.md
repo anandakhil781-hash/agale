@@ -46,3 +46,16 @@ The production stack consists of:
   1. Check out the previous known-good Git tag: `git checkout <previous-tag>`.
   2. Rebuild & restart services: `docker compose -f infra/docker-compose.prod.yml up -d --build`.
   3. If schema rollback is required, restore from the pre-deploy database snapshot via `infra/scripts/restore-db.sh`.
+
+## 5. Deploying to Render (Blueprint)
+1. Push your repository to GitHub (the root [`render.yaml`](../render.yaml) defines `nikkoo-db`, `nikkoo-api`, and `nikkoo-web`).
+2. In the **Render Dashboard**, click **New + → Blueprint** and select this repository.
+3. Review the prompted optional keys (`RESEND_API_KEY`, WhatsApp credentials, etc.) and click **Apply**.
+4. Once `nikkoo-web` finishes deploying, verify its generated URL (for example `https://nikkoo-web.onrender.com`). If Render assigned a suffix or you attach a custom domain, update `CORS_ORIGIN` and `APP_PUBLIC_BASE_URL` on `nikkoo-api` to match that exact `https://` origin.
+5. Open the **Shell** tab on `nikkoo-api` and run the initial database seed once:
+   ```sh
+   npm run prisma:seed
+   ```
+   Sign in to `/admin/login` and immediately rotate the default Super Admin password.
+6. For live production traffic on Render, upgrade `nikkoo-api` and `nikkoo-db` from `free` to at least `starter` and mount a Render Persistent Disk at `/opt/render/project/src/backend/uploads` so uploaded consultation/site-visit images persist across deploys.
+

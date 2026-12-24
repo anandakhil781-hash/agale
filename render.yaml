@@ -1,0 +1,70 @@
+# Render Blueprint for Nikkoo Curtains (PostgreSQL + Node API + Flutter Web/Nginx)
+# Deploy from Render Dashboard: New + -> Blueprint -> select this repository.
+# Note: Free plan services spin down after inactivity; upgrade nikkoo-db and nikkoo-api
+# to Starter (and attach a Persistent Disk at /opt/render/project/src/backend/uploads) for production.
+
+databases:
+  - name: nikkoo-db
+    databaseName: nikkoo_curtains
+    user: nikkoo
+    region: singapore
+    plan: free
+    postgresMajorVersion: "16"
+
+services:
+  - type: web
+    name: nikkoo-api
+    runtime: node
+    region: singapore
+    plan: free
+    rootDir: backend
+    buildCommand: npm ci && npx prisma generate && npm run build
+    startCommand: npx prisma migrate deploy && npm run start
+    healthCheckPath: /api/v1/health/ready
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: nikkoo-db
+          property: connectionString
+      - key: JWT_ACCESS_SECRET
+        generateValue: true
+      - key: JWT_REFRESH_SECRET
+        generateValue: true
+      - key: CORS_ORIGIN
+        # Update this in Render if nikkoo-web gets a different URL or custom domain
+        value: https://nikkoo-web.onrender.com
+      - key: APP_PUBLIC_BASE_URL
+        value: https://nikkoo-web.onrender.com
+      - key: EMAIL_FROM
+        value: Nikkoo Curtains <no-reply@nikkoocurtains.com>
+      - key: RESEND_API_KEY
+        sync: false
+      - key: WHATSAPP_PHONE_NUMBER_ID
+        sync: false
+      - key: WHATSAPP_ACCESS_TOKEN
+        sync: false
+      - key: WHATSAPP_APP_SECRET
+        sync: false
+      - key: WHATSAPP_VERIFY_TOKEN
+        sync: false
+      - key: OPS_ALERT_EMAIL
+        sync: false
+      - key: OPS_ALERT_WHATSAPP
+        sync: false
+
+  - type: web
+    name: nikkoo-web
+    runtime: docker
+    region: singapore
+    plan: free
+    dockerfilePath: infra/Dockerfile.frontend.render
+    dockerContext: .
+    healthCheckPath: /
+    envVars:
+      - key: API_UPSTREAM_URL
+        fromService:
+          type: web
+          name: nikkoo-api
+          envVarKey: RENDER_EXTERNAL_URL

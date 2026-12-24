@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Supported deployment environments for the Flutter application.
@@ -36,9 +37,13 @@ class AppConfig {
     const rawRemoteCatalog = bool.fromEnvironment('USE_REMOTE_CATALOG', defaultValue: false);
 
     final environment = AppEnvironment.fromString(rawEnv);
+    final resolvedApiBaseUrl =
+        kIsWeb && rawApiBaseUrl.startsWith('/')
+            ? Uri.base.resolve(rawApiBaseUrl).toString()
+            : rawApiBaseUrl;
     return AppConfig(
       environment: environment,
-      apiBaseUrl: rawApiBaseUrl,
+      apiBaseUrl: resolvedApiBaseUrl,
       enableLogging: environment != AppEnvironment.production && rawLogging,
       useRemoteCatalog: rawRemoteCatalog,
     );
