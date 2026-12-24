@@ -1,0 +1,8 @@
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /admin/
+Disallow: /team
+Disallow: /api/
+
+Sitemap: https://nikkoocurtains.com/sitemap.xml

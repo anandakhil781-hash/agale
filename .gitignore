@@ -1,0 +1,29 @@
+# Node / Backend
+node_modules/
+backend/dist/
+backend/.env
+backend/.env.*
+!backend/.env.example
+backend/uploads/
+infra/backups/
+*.dump
+*.sha256
+*.tsbuildinfo
+
+# Flutter / Dart
+.dart_tool/
+.packages
+build/
+frontend/.flutter-plugins
+frontend/.flutter-plugins-dependencies
+frontend/.metadata
+*.iml
+*.ipr
+*.iws
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.log

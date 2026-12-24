@@ -1,0 +1,656 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  SUPER_ADMIN
+  SALES_MANAGER
+  OPERATIONS
+  TEAM_MEMBER
+  SURVEYOR
+  INSTALLER
+}
+
+enum ProductType {
+  CURTAIN
+  BLIND
+  TRACK_MOTOR
+  ACCESSORY
+}
+
+enum PricingModel {
+  PER_SQFT
+  PER_PANEL
+  PER_UNIT
+}
+
+enum StockStatus {
+  IN_STOCK
+  MADE_TO_ORDER
+  OUT_OF_STOCK
+}
+
+enum LeadSource {
+  WEBSITE_BOOKING
+  WHATSAPP
+  MANUAL
+  REFERRAL
+}
+
+enum LeadStatus {
+  NEW
+  CONTACTED
+  CONSULTATION_BOOKED
+  VISITED
+  QUOTED
+  WON
+  LOST
+}
+
+enum PropertyType {
+  APARTMENT
+  INDEPENDENT_HOUSE
+  VILLA
+  OFFICE
+  RETAIL
+}
+
+enum HomeStage {
+  NEW_HOUSE
+  EXISTING_HOUSE
+  RENOVATION
+}
+
+enum ConsultationStatus {
+  REQUESTED
+  CONFIRMED
+  ASSIGNED
+  COMPLETED
+  RESCHEDULED
+  CANCELLED
+}
+
+enum SiteVisitStatus {
+  IN_PROGRESS
+  SUBMITTED
+}
+
+enum MountType {
+  INSIDE
+  OUTSIDE
+  CEILING
+}
+
+enum MeasurementUnit {
+  MM
+  CM
+  INCHES
+  FEET
+}
+
+enum LiningType {
+  NONE
+  COTTON
+  BLACKOUT
+  THERMAL
+}
+
+enum QuotationStatus {
+  DRAFT
+  SENT
+  VIEWED
+  APPROVED
+  REJECTED
+  EXPIRED
+}
+
+enum OrderStatus {
+  CONFIRMED
+  PRODUCTION
+  FABRIC_ORDERED
+  STITCHING
+  QUALITY_CHECK
+  READY_FOR_INSTALL
+  INSTALLATION_SCHEDULED
+  INSTALLATION_COMPLETED
+  INSTALLED
+  COMPLETED
+  CLOSED
+  CANCELLED
+}
+
+enum PaymentMethod {
+  UPI
+  CARD
+  BANK_TRANSFER
+  CASH
+}
+
+enum NotificationChannel {
+  WHATSAPP
+  EMAIL
+}
+
+enum NotificationAudience {
+  CUSTOMER
+  INTERNAL
+}
+
+enum NotificationStatus {
+  PENDING
+  SENT
+  DELIVERED
+  READ
+  FAILED
+  SKIPPED_OPT_OUT
+}
+
+enum AnalyticsEventType {
+  PAGE_VIEW
+  CATEGORY_VIEW
+  WHATSAPP_CLICK
+  BOOKING_FORM_START
+  BOOKING_SUBMISSION
+}
+
+model User {
+  id                String    @id @default(uuid()) @db.Uuid
+  fullName          String
+  email             String    @unique
+  phone             String    @unique
+  passwordHash      String
+  role              UserRole  @default(SALES_MANAGER)
+  isActive          Boolean   @default(true)
+  calendarFeedToken String?   @unique
+  lastLoginAt       DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  refreshTokens         RefreshToken[]
+  assignedLeads         Lead[]                    @relation("LeadAssignee")
+  assignedConsultations ConsultationAppointment[] @relation("ConsultationAssignee")
+  siteVisits            SiteVisit[]               @relation("SiteVisitSurveyor")
+  quotationsCreated     Quotation[]               @relation("QuotationCreator")
+  assignedOrders        Order[]                   @relation("OrderInstaller")
+  recordedPayments      PaymentRecord[]
+  auditLogs             AuditLog[]
+}
+
+model RefreshToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid
+  tokenHash String    @unique
+  userAgent String?
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Customer {
+  id                     String              @id @default(uuid()) @db.Uuid
+  fullName               String
+  phone                  String              @unique
+  whatsappPhone          String?
+  email                  String?
+  addressLine1           String?
+  city                   String?
+  pincode                String?
+  notes                  String?
+  whatsappOptIn          Boolean             @default(false)
+  emailOptIn             Boolean             @default(false)
+  preferredChannel       NotificationChannel @default(WHATSAPP)
+  consentAcceptedAt      DateTime?
+  communicationUpdatedAt DateTime?
+  createdAt              DateTime            @default(now())
+  updatedAt              DateTime            @updatedAt
+
+  leads         Lead[]
+  consultations ConsultationAppointment[]
+  quotations    Quotation[]
+  orders        Order[]
+  notifications NotificationLog[]
+}
+
+model Category {
+  id        String   @id @default(uuid()) @db.Uuid
+  name      String
+  slug      String   @unique
+  sortOrder Int      @default(0)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  products Product[]
+}
+
+model Product {
+  id                      String       @id @default(uuid()) @db.Uuid
+  categoryId              String       @db.Uuid
+  name                    String
+  slug                    String       @unique
+  type                    ProductType
+  productType             String
+  description             String
+  material                String
+  colour                  String
+  colourHex               String?
+  finish                  String
+  features                String[]
+  maintenanceInstructions String[]
+  pricingModel            PricingModel @default(PER_SQFT)
+  basePriceMinor          Int          @default(0)
+  specs                   Json?
+  displayOrder            Int          @default(0)
+  isFeatured              Boolean      @default(false)
+  isActive                Boolean      @default(true)
+  createdAt               DateTime     @default(now())
+  updatedAt               DateTime     @updatedAt
+
+  category         Category          @relation(fields: [categoryId], references: [id])
+  variants         ProductVariant[]
+  media            ProductMedia[]
+  measurements     RoomMeasurement[]
+  fabricSelections FabricSelection[]
+
+  @@index([categoryId, isActive, displayOrder])
+  @@index([type, isActive])
+}
+
+model GalleryProject {
+  id            String   @id @default(uuid()) @db.Uuid
+  title         String
+  slug          String   @unique
+  description   String
+  categorySlug  String
+  roomType      String
+  fabricDetails String
+  colourDetails String
+  beforePhotos  Json
+  afterPhotos   Json
+  galleryImages Json
+  displayOrder  Int      @default(0)
+  isSample      Boolean  @default(true)
+  isActive      Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([categorySlug, isActive, displayOrder])
+}
+
+model ProductVariant {
+  id              String      @id @default(uuid()) @db.Uuid
+  productId       String      @db.Uuid
+  sku             String      @unique
+  colorName       String
+  colorHex        String?
+  swatchObjectKey String?
+  priceDeltaMinor Int         @default(0)
+  stockStatus     StockStatus @default(MADE_TO_ORDER)
+  isActive        Boolean     @default(true)
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+
+  product          Product           @relation(fields: [productId], references: [id], onDelete: Cascade)
+  measurements     RoomMeasurement[]
+  fabricSelections FabricSelection[]
+  quotationItems   QuotationItem[]
+  orderItems       OrderItem[]
+
+  @@index([productId])
+}
+
+model ProductMedia {
+  id        String   @id @default(uuid()) @db.Uuid
+  productId String   @db.Uuid
+  objectKey String
+  altText   String?
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId])
+}
+
+model Lead {
+  id                   String     @id @default(uuid()) @db.Uuid
+  customerId           String     @db.Uuid
+  source               LeadSource @default(WEBSITE_BOOKING)
+  status               LeadStatus @default(NEW)
+  assignedToId         String?    @db.Uuid
+  estimatedBudgetMinor Int?
+  notes                String?
+  lostReason           String?
+  createdAt            DateTime   @default(now())
+  updatedAt            DateTime   @updatedAt
+
+  customer     Customer                  @relation(fields: [customerId], references: [id])
+  assignedTo   User?                     @relation("LeadAssignee", fields: [assignedToId], references: [id])
+  consultation ConsultationAppointment?
+
+  @@index([status])
+  @@index([assignedToId])
+}
+
+model ConsultationAppointment {
+  id                  String             @id @default(uuid()) @db.Uuid
+  bookingReference    String             @unique
+  idempotencyKey      String?            @unique
+  leadId              String?            @unique @db.Uuid
+  customerId          String             @db.Uuid
+  assignedToId        String?            @db.Uuid
+  scheduledDate       DateTime
+  timeSlot            String
+  propertyLocation    String
+  address             String
+  city                String?
+  pincode             String?
+  propertyType        PropertyType       @default(APARTMENT)
+  homeStage           HomeStage          @default(EXISTING_HOUSE)
+  roomCount           Int                @default(1)
+  windowCountEstimate Int?
+  productInterests    String[]
+  approximateBudget   String?
+  designReferences    String?
+  roomPhotoKeys       String[]
+  consentAccepted     Boolean            @default(false)
+  consentAcceptedAt   DateTime?
+  status              ConsultationStatus @default(REQUESTED)
+  customerNotes       String?
+  internalNotes       String?
+  createdAt           DateTime           @default(now())
+  updatedAt           DateTime           @updatedAt
+
+  lead       Lead?      @relation(fields: [leadId], references: [id])
+  customer   Customer   @relation(fields: [customerId], references: [id])
+  assignedTo User?      @relation("ConsultationAssignee", fields: [assignedToId], references: [id])
+  siteVisit  SiteVisit?
+
+  @@index([scheduledDate, timeSlot, status])
+  @@index([assignedToId])
+}
+
+model SiteVisit {
+  id                  String          @id @default(uuid()) @db.Uuid
+  appointmentId       String          @unique @db.Uuid
+  surveyorId          String          @db.Uuid
+  visitedAt           DateTime        @default(now())
+  arrivedAt           DateTime?
+  completedAt         DateTime?
+  customerPreferences String?
+  budgetExpectation   String?
+  summaryNotes        String?
+  sitePhotoKeys       String[]
+  status              SiteVisitStatus @default(IN_PROGRESS)
+  createdAt           DateTime        @default(now())
+  updatedAt           DateTime        @updatedAt
+
+  appointment      ConsultationAppointment @relation(fields: [appointmentId], references: [id])
+  surveyor         User                    @relation("SiteVisitSurveyor", fields: [surveyorId], references: [id])
+  measurements     RoomMeasurement[]
+  fabricSelections FabricSelection[]
+  quotations       Quotation[]
+
+  @@index([surveyorId])
+}
+
+model RoomMeasurement {
+  id                 String          @id @default(uuid()) @db.Uuid
+  siteVisitId        String          @db.Uuid
+  roomName           String
+  windowLabel        String
+  productRequirement String          @default("Curtains")
+  widthValue         Float           @default(0)
+  heightValue        Float           @default(0)
+  unit               MeasurementUnit @default(MM)
+  widthMm            Int
+  heightMm           Int
+  mountType          MountType       @default(OUTSIDE)
+  preferredProductId String?         @db.Uuid
+  preferredVariantId String?         @db.Uuid
+  motorized          Boolean         @default(false)
+  fullnessRatio      Float?
+  notes              String?
+  photoKeys          String[]
+  createdAt          DateTime        @default(now())
+  updatedAt          DateTime        @updatedAt
+
+  siteVisit        SiteVisit         @relation(fields: [siteVisitId], references: [id], onDelete: Cascade)
+  preferredProduct Product?          @relation(fields: [preferredProductId], references: [id])
+  preferredVariant ProductVariant?   @relation(fields: [preferredVariantId], references: [id])
+  fabricSelections FabricSelection[]
+  quotationItems   QuotationItem[]
+
+  @@index([siteVisitId])
+}
+
+model FabricSelection {
+  id               String          @id @default(uuid()) @db.Uuid
+  siteVisitId      String          @db.Uuid
+  measurementId    String?         @db.Uuid
+  productId        String?         @db.Uuid
+  productVariantId String?         @db.Uuid
+  roomName         String
+  fabricName       String?
+  colourPreference String?
+  finishPreference String?
+  liningType       LiningType      @default(NONE)
+  trackOrRodType   String?
+  pleatStyle       String?
+  notes            String?
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+
+  siteVisit      SiteVisit        @relation(fields: [siteVisitId], references: [id], onDelete: Cascade)
+  measurement    RoomMeasurement? @relation(fields: [measurementId], references: [id], onDelete: SetNull)
+  product        Product?         @relation(fields: [productId], references: [id])
+  productVariant ProductVariant?  @relation(fields: [productVariantId], references: [id])
+
+  @@index([siteVisitId])
+  @@index([measurementId])
+}
+
+model Quotation {
+  id                      String          @id @default(uuid()) @db.Uuid
+  quoteNumber             String          @unique
+  quotationGroupId        String          @db.Uuid
+  version                 Int             @default(1)
+  parentQuotationId       String?         @db.Uuid
+  revisionReason          String?
+  customerId              String          @db.Uuid
+  siteVisitId             String?         @db.Uuid
+  createdById             String          @db.Uuid
+  status                  QuotationStatus @default(DRAFT)
+  subtotalMinor           Int
+  installationChargeMinor Int             @default(0)
+  additionalChargeMinor   Int             @default(0)
+  discountMinor           Int             @default(0)
+  taxableValueMinor       Int             @default(0)
+  gstRatePercent          Float           @default(18)
+  taxMinor                Int             @default(0)
+  totalMinor              Int
+  validUntil              DateTime?
+  termsAndConditions      String?
+  pdfObjectKey            String?
+  publicTokenHash         String?         @unique
+  sentAt                  DateTime?
+  sharedAt                DateTime?
+  sharedChannel           String?
+  approvedAt              DateTime?
+  notes                   String?
+  createdAt               DateTime        @default(now())
+  updatedAt               DateTime        @updatedAt
+
+  customer        Customer        @relation(fields: [customerId], references: [id])
+  siteVisit       SiteVisit?      @relation(fields: [siteVisitId], references: [id])
+  createdBy       User            @relation("QuotationCreator", fields: [createdById], references: [id])
+  parentQuotation Quotation?      @relation("QuotationRevisions", fields: [parentQuotationId], references: [id])
+  revisions       Quotation[]     @relation("QuotationRevisions")
+  items           QuotationItem[]
+  order           Order?
+
+  @@index([customerId, status])
+  @@index([quotationGroupId, version])
+}
+
+model QuotationItem {
+  id                  String   @id @default(uuid()) @db.Uuid
+  quotationId         String   @db.Uuid
+  measurementId       String?  @db.Uuid
+  productVariantId    String?  @db.Uuid
+  productName         String?
+  fabricSelectionNote String?
+  roomName            String?
+  windowLabel         String?
+  description         String
+  quantity            Int      @default(1)
+  widthMm             Int?
+  heightMm            Int?
+  unitPriceMinor      Int
+  lineTotalMinor      Int
+  createdAt           DateTime @default(now())
+
+  quotation      Quotation        @relation(fields: [quotationId], references: [id], onDelete: Cascade)
+  measurement    RoomMeasurement? @relation(fields: [measurementId], references: [id])
+  productVariant ProductVariant?  @relation(fields: [productVariantId], references: [id])
+
+  @@index([quotationId])
+  @@index([measurementId])
+}
+
+model Order {
+  id                   String      @id @default(uuid()) @db.Uuid
+  orderNumber          String      @unique
+  quotationId          String      @unique @db.Uuid
+  customerId           String      @db.Uuid
+  installerId          String?     @db.Uuid
+  status               OrderStatus @default(CONFIRMED)
+  expectedDeliveryDate DateTime?
+  installationDate     DateTime?
+  installedAt          DateTime?
+  handoverAt           DateTime?
+  handoverReceivedBy   String?
+  handoverNotes        String?
+  totalMinor           Int
+  paidMinor            Int         @default(0)
+  notes                String?
+  createdAt            DateTime    @default(now())
+  updatedAt            DateTime    @updatedAt
+
+  quotation Quotation       @relation(fields: [quotationId], references: [id])
+  customer  Customer        @relation(fields: [customerId], references: [id])
+  installer User?           @relation("OrderInstaller", fields: [installerId], references: [id])
+  items     OrderItem[]
+  payments  PaymentRecord[]
+
+  @@index([status])
+  @@index([installerId])
+}
+
+model OrderItem {
+  id               String   @id @default(uuid()) @db.Uuid
+  orderId          String   @db.Uuid
+  productVariantId String?  @db.Uuid
+  description      String
+  quantity         Int      @default(1)
+  widthMm          Int?
+  heightMm         Int?
+  unitPriceMinor   Int
+  lineTotalMinor   Int
+  createdAt        DateTime @default(now())
+
+  order          Order           @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productVariant ProductVariant? @relation(fields: [productVariantId], references: [id])
+
+  @@index([orderId])
+}
+
+model PaymentRecord {
+  id           String        @id @default(uuid()) @db.Uuid
+  orderId      String        @db.Uuid
+  amountMinor  Int
+  method       PaymentMethod
+  reference    String?
+  paidAt       DateTime      @default(now())
+  recordedById String        @db.Uuid
+  notes        String?
+  createdAt    DateTime      @default(now())
+
+  order      Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  recordedBy User  @relation(fields: [recordedById], references: [id])
+
+  @@index([orderId])
+}
+
+model NotificationLog {
+  id                String               @id @default(uuid()) @db.Uuid
+  customerId        String?              @db.Uuid
+  audience          NotificationAudience @default(CUSTOMER)
+  channel           NotificationChannel
+  templateKey       String
+  recipient         String
+  entityType        String?
+  entityId          String?
+  dedupeKey         String?
+  status            NotificationStatus   @default(PENDING)
+  providerName      String?
+  providerMessageId String?
+  attempts          Int                  @default(0)
+  maxAttempts       Int                  @default(3)
+  lastAttemptAt     DateTime?
+  nextRetryAt       DateTime?
+  errorMessage      String?
+  renderedSubject   String?
+  renderedBody      String?
+  payload           Json?
+  sentAt            DateTime?
+  deliveredAt       DateTime?
+  readAt            DateTime?
+  createdAt         DateTime             @default(now())
+  updatedAt         DateTime             @updatedAt
+
+  customer Customer? @relation(fields: [customerId], references: [id])
+
+  @@index([status, nextRetryAt])
+  @@index([entityType, entityId])
+  @@index([dedupeKey])
+}
+
+model AuditLog {
+  id         String   @id @default(uuid()) @db.Uuid
+  actorId    String?  @db.Uuid
+  action     String
+  entityType String
+  entityId   String
+  changes    Json?
+  ipAddress  String?
+  createdAt  DateTime @default(now())
+
+  actor User? @relation(fields: [actorId], references: [id])
+
+  @@index([entityType, entityId])
+  @@index([actorId])
+}
+
+model AnalyticsEvent {
+  id           String             @id @default(uuid()) @db.Uuid
+  eventType    AnalyticsEventType
+  path         String
+  categorySlug String?
+  sessionId    String?
+  referrer     String?
+  metadata     Json?
+  createdAt    DateTime           @default(now())
+
+  @@index([eventType, createdAt])
+  @@index([categorySlug])
+}
