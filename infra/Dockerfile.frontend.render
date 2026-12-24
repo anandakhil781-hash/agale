@@ -14,18 +14,23 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
   && rm -rf /var/lib/apt/lists/*
 
 RUN git clone --depth 1 --branch ${FLUTTER_VERSION} https://github.com/flutter/flutter.git /opt/flutter \
-  && git config --global --add safe.directory /opt/flutter
+  && useradd -m -s /bin/bash flutter \
+  && mkdir -p /src \
+  && chown -R flutter:flutter /opt/flutter /src
 
+USER flutter
+ENV TAR_OPTIONS="--no-same-owner"
 ENV PATH="/opt/flutter/bin:/opt/flutter/bin/cache/dart-sdk/bin:${PATH}"
 
-RUN flutter --suppress-analytics config --no-analytics --enable-web \
-  && flutter precache --web
+RUN git config --global --add safe.directory /opt/flutter \
+  && flutter --suppress-analytics config --no-analytics --enable-web \
+  && flutter precache --web --no-android --no-ios --no-linux --no-macos --no-windows --no-fuchsia
 
 WORKDIR /src
-COPY frontend/pubspec.yaml frontend/pubspec.lock ./
+COPY --chown=flutter:flutter frontend/pubspec.yaml frontend/pubspec.lock ./
 RUN flutter pub get
 
-COPY frontend/ .
+COPY --chown=flutter:flutter frontend/ .
 RUN flutter build web --release \
   --dart-define=APP_ENV=${APP_ENV} \
   --dart-define=API_BASE_URL=${API_BASE_URL}
